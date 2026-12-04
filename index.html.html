@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CARTA GANTT — INSTALACIÓN ELÉCTRICA Y CORRIENTES DÉBILES | Proyecto eléctrico Parvulario</title>
+  
+  <!-- Tipografía Roboto -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Chart.js para Histograma de Carga HH -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Roboto', 'sans-serif'],
+          },
+          colors: {
+            void: '#050505',
+            surface: '#0c0d10',
+            surfaceLight: '#13151b',
+            cyanNeon: '#00f0ff',
+            magentaNeon: '#ff007f',
+            emeraldNeon: '#00e676',
+            amberNeon: '#ffab00',
+            violetNeon: '#b388ff',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #050505;
+      color: #e5e7eb;
+      font-family: 'Roboto', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Tarjetas con borde perimetral iluminado sutil en tonos cian #00f0ff y magenta #ff007f */
+    .cyber-card {
+      background: linear-gradient(145deg, #0c0d10 0%, #090a0d 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      position: relative;
+      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    .cyber-card:hover {
+      border-color: rgba(0, 240, 255, 0.45);
+      box-shadow:
+        0 0 22px rgba(0, 240, 255, 0.12),
+        0 0 32px rgba(255, 0, 127, 0.08),
+        inset 0 0 12px rgba(0, 240, 255, 0.04);
+      transform: translateY(-2px);
+    }
+
+    .cyber-card-magenta:hover {
+      border-color: rgba(255, 0, 127, 0.55);
+      box-shadow:
+        0 0 22px rgba(255, 0, 127, 0.16),
+        0 0 30px rgba(0, 240, 255, 0.08);
+    }
+
+    /* Scrollbar personalizado para la tabla Gantt */
+    .gantt-scroll::-webkit-scrollbar {
+      height: 10px;
+      width: 10px;
+    }
+    .gantt-scroll::-webkit-scrollbar-track {
+      background: #08090c;
+      border-radius: 8px;
+    }
+    .gantt-scroll::-webkit-scrollbar-thumb {
+      background: linear-gradient(90deg, #00f0ff66, #ff007f66);
+      border-radius: 8px;
+    }
+    .gantt-scroll::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(90deg, #00f0ff, #ff007f);
+    }
+
+    /* Columnas fijas (sticky) en tabla Gantt */
+    .sticky-col-id {
+      position: sticky;
+      left: 0;
+      z-index: 20;
+      background-color: #0b0c10;
+    }
+    .sticky-col-task {
+      position: sticky;
+      left: 48px;
+      z-index: 20;
+      background-color: #0b0c10;
+    }
+    .sticky-col-meta {
+      position: sticky;
+      left: 338px;
+      z-index: 20;
+      background-color: #0b0c10;
+      box-shadow: 6px 0 14px rgba(0, 0, 0, 0.75);
+    }
+
+    tr.task-row:hover .sticky-col-id,
+    tr.task-row:hover .sticky-col-task,
+    tr.task-row:hover .sticky-col-meta {
+      background-color: #141720;
+    }
+
+    /* Barras Gantt */
+    .gantt-bar {
+      transition: all 0.25s ease;
+      cursor: pointer;
+    }
+    .gantt-bar:hover {
+      filter: brightness(1.22);
+      transform: scaleY(1.14);
+      z-index: 15;
+    }
+
+    /* Resaltado Ruta Crítica */
+    .critical-ring {
+      box-shadow: 0 0 12px rgba(255, 0, 127, 0.75), inset 0 0 6px rgba(255, 255, 255, 0.45);
+      border: 1px solid #ff79b0 !important;
+    }
+
+    /* Separadores semanales */
+    .week-divider {
+      border-left: 1px solid rgba(0, 240, 255, 0.18);
+    }
+
+    /* Tooltip flotante */
+    #gantt-tooltip {
+      pointer-events: none;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      backdrop-filter: blur(12px);
+    }
+
+    /* Estilos de impresión */
+    @media print {
+      @page {
+        size: A3 landscape;
+        margin: 8mm;
+      }
+      html, body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        print-color-adjust: exact !important;
+        -webkit-print-color-adjust: exact !important;
+        font-size: 10pt !important;
+      }
+      .no-print, #gantt-tooltip, #print-toast {
+        display: none !important;
+      }
+      .max-w-\[1640px\] {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .cyber-card {
+        background: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        color: #111827 !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        margin-bottom: 10px !important;
+        transform: none !important;
+      }
+      .cyber-card h1, .cyber-card h2, .cyber-card h3, .cyber-card h4,
+      .cyber-card strong, .text-white, .text-gray-100, .text-gray-200 {
+        color: #0f172a !important;
+        -webkit-text-fill-color: #0f172a !important;
+      }
+      .text-gray-300, .text-gray-400, .text-gray-500 {
+        color: #475569 !important;
+      }
+      .bg-surfaceLight {
+        background-color: #f1f5f9 !important;
+        border-color: #cbd5e1 !important;
+      }
+      /* Expandir contenedor con scroll horizontal para que quepan los 45 días */
+      .gantt-scroll {
+        overflow: visible !important;
+        width: 100% !important;
+      }
+      #gantt-table {
+        min-width: 100% !important;
+        width: 100% !important;
+        table-layout: fixed !important;
+        font-size: 7.5pt !important;
+      }
+      .sticky-col-id, .sticky-col-task, .sticky-col-meta {
+        position: static !important;
+        background: #f8fafc !important;
+        color: #0f172a !important;
+        box-shadow: none !important;
+        border-color: #cbd5e1 !important;
+      }
+      .sticky-col-id {
+        width: 28px !important;
+        padding: 3px 2px !important;
+      }
+      .sticky-col-task {
+        width: 185px !important;
+        padding: 3px 5px !important;
+      }
+      .sticky-col-task .truncate {
+        white-space: normal !important;
+        max-width: none !important;
+        font-size: 6.5pt !important;
+      }
+      .sticky-col-meta {
+        width: 130px !important;
+        padding: 3px 5px !important;
+      }
+      #gantt-days-header th {
+        width: auto !important;
+        min-width: 0 !important;
+        padding: 2px 0 !important;
+        font-size: 6.5pt !important;
+        color: #1e293b !important;
+        border-color: #cbd5e1 !important;
+      }
+      #gantt-body td {
+        height: 28px !important;
+        border-color: #e2e8f0 !important;
+      }
+      .gantt-bar {
+        height: 16px !important;
+        font-size: 6.5pt !important;
+        padding: 0 3px !important;
+        print-color-adjust: exact !important;
+        -webkit-print-color-adjust: exact !important;
+      }
+      .critical-ring {
+        border: 1.5px solid #be185d !important;
+        box-shadow: none !important;
+      }
+      canvas {
+        max-width: 100% !important;
+        max-height: 220px !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-void text-gray-200 selection:bg-cyanNeon selection:text-black">
+
+  <!-- Contenedor Principal -->
+  <div class="max-w-[1640px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ENCABEZADO EJECUTIVO -->
+    <header class="cyber-card p-6 border-b border-cyanNeon/20">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-3 py-1 text-xs font-bold tracking-wider uppercase rounded-full bg-cyanNeon/10 text-cyanNeon border border-cyanNeon/30">
+              Planificación Maestra de Obra • Línea Base Día 1
+            </span>
+            <span class="px-3 py-1 text-xs font-bold tracking-wider uppercase rounded-full bg-magentaNeon/10 text-magentaNeon border border-magentaNeon/30">
+              Ruta Crítica SEC (TE1)
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white">
+            CARTA GANTT — <span class="bg-gradient-to-r from-cyanNeon via-white to-magentaNeon bg-clip-text text-transparent">INSTALACIÓN ELÉCTRICA Y CORRIENTES DÉBILES</span>
+          </h1>
+          <p class="text-sm sm:text-base text-gray-400 leading-relaxed">
+            <strong class="text-gray-200">Obra:</strong> Proyecto eléctrico Parvulario &nbsp;|&nbsp;
+            <strong class="text-gray-200">Mandante:</strong> Colegio Alemán Osorno &nbsp;|&nbsp;
+            <strong class="text-gray-200">Ejecución:</strong> Alquimia Ltda.
+          </p>
+        </div>
+
+        <!-- Acciones rápidas -->
+        <div class="flex flex-wrap items-center gap-3 no-print">
+          <button onclick="resetFilters()" class="px-4 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider bg-surfaceLight hover:bg-white/10 text-gray-200 border border-white/15 transition flex items-center gap-2">
+            <svg class="w-4 h-4 text-cyanNeon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Restablecer Vista
+          </button>
+          <button id="btn-print-pdf" type="button" onclick="imprimirDashboard()" class="px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-gradient-to-r from-cyanNeon to-blue-500 text-black hover:opacity-90 transition shadow-lg shadow-cyanNeon/20 flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            Imprimir / Exportar PDF
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- TARJETAS KPI OPERATIVAS -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- KPI 1: Duración Total -->
+      <div class="cyber-card p-5 flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">Duración Total de Obra</p>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mt-1">45 Días Hábiles</h2>
+          </div>
+          <div class="p-2.5 rounded-xl bg-cyanNeon/10 border border-cyanNeon/30 text-cyanNeon">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-gray-400">
+          <span>9 Semanas Corridas</span>
+          <span class="text-cyanNeon font-medium">Lunes a Viernes • 8 hrs/día</span>
+        </div>
+      </div>
+
+      <!-- KPI 2: Dotación -->
+      <div class="cyber-card p-5 flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">Dotación y Esfuerzo</p>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mt-1">8 Personas</h2>
+          </div>
+          <div class="p-2.5 rounded-xl bg-emeraldNeon/10 border border-emeraldNeon/30 text-emeraldNeon">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-gray-400">
+          <span>3 Maestros Esp. + 5 Jornales</span>
+          <span class="text-emeraldNeon font-medium">64 HH/día • 2.880 HH tot.</span>
+        </div>
+      </div>
+
+      <!-- KPI 3: Alcance Físico de Obra -->
+      <div class="cyber-card p-5 flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">Alcance Físico de Obra</p>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mt-1">15 Etapas</h2>
+          </div>
+          <div class="p-2.5 rounded-xl bg-amberNeon/10 border border-amberNeon/30 text-amberNeon">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-1 text-xs text-gray-400">
+          <span>400 m Bandejas</span>
+          <span class="text-amberNeon font-medium">204 Lum. • 47 Pts CC.DD.</span>
+        </div>
+      </div>
+
+      <!-- KPI 4: Hitos Críticos -->
+      <div class="cyber-card cyber-card-magenta p-5 flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">Hitos Críticos de Control</p>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mt-1">4 Hitos SEC (TE1)</h2>
+          </div>
+          <div class="p-2.5 rounded-xl bg-magentaNeon/10 border border-magentaNeon/30 text-magentaNeon">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-gray-400">
+          <span>Días 5 • 15 • 30 • 45</span>
+          <span class="text-magentaNeon font-medium">Entrega Final Certificada</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- BARRA DE FILTROS INTERACTIVOS Y LEYENDA -->
+    <section class="cyber-card p-4 sm:p-5 space-y-4 no-print">
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <!-- Botones de filtro por frente -->
+        <div class="flex flex-wrap items-center gap-2" id="front-filters">
+          <button data-front="ALL" class="filter-btn active px-3.5 py-2 rounded-xl text-xs font-bold tracking-wide transition border border-cyanNeon bg-cyanNeon/15 text-cyanNeon">
+            Todos los Frentes (15)
+          </button>
+          <button data-front="A" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-medium tracking-wide transition border border-white/10 bg-surfaceLight text-gray-300 hover:border-cyanNeon/50">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-cyanNeon mr-1.5"></span>
+            Frente A: Fuerza y Alumbrado Interior (1M + 2J)
+          </button>
+          <button data-front="B" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-medium tracking-wide transition border border-white/10 bg-surfaceLight text-gray-300 hover:border-violetNeon/50">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-violetNeon mr-1.5"></span>
+            Frente B: Corrientes Débiles y Seguridad (1M + 2J)
+          </button>
+          <button data-front="C" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-medium tracking-wide transition border border-white/10 bg-surfaceLight text-gray-300 hover:border-amberNeon/50">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-amberNeon mr-1.5"></span>
+            Frente C: Infraestructura, Tableros y Exteriores (1M + 1J)
+          </button>
+          <button data-front="ALL_TEAM" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-medium tracking-wide transition border border-white/10 bg-surfaceLight text-gray-300 hover:border-emeraldNeon/50">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emeraldNeon mr-1.5"></span>
+            Equipo Completo / Multicuadrilla (3M + 5J)
+          </button>
+        </div>
+
+        <!-- Toggle Ruta Crítica -->
+        <div class="flex items-center gap-3 self-start xl:self-auto">
+          <button id="toggle-critical" onclick="toggleCriticalPath()" class="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider border border-magentaNeon/40 bg-magentaNeon/10 text-magentaNeon hover:bg-magentaNeon/20 transition flex items-center gap-2">
+            <span id="critical-dot" class="w-2.5 h-2.5 rounded-full bg-magentaNeon animate-pulse"></span>
+            <span id="critical-btn-text">Solo Ruta Crítica: OFF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de resumen dinámico de filtro -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/10 text-xs text-gray-400">
+        <div id="filter-summary">
+          Mostrando <strong class="text-white">15 partidas</strong> constructivas • Haz clic en cualquier barra o fila para inspeccionar su secuencia lógica y cubicación.
+        </div>
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-cyanNeon inline-block"></span> Frente A (Alumbrado/Fuerza)</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-violetNeon inline-block"></span> Frente B (CC.DD./Incendio/CCTV)</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amberNeon inline-block"></span> Frente C (Tableros/Malla/Ext.)</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-emeraldNeon inline-block"></span> Equipo Completo / Mixto</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm border border-magentaNeon bg-magentaNeon/30 inline-block"></span> Ruta Crítica</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CRONOGRAMA INTERACTIVO CARTA GANTT (DÍAS 1 AL 45) -->
+    <section class="cyber-card overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-5 rounded-full bg-gradient-to-b from-cyanNeon to-magentaNeon"></span>
+            Cronograma Detallado por Días Hábiles (Día 1 al Día 45 • Semanas S1 – S9)
+          </h3>
+          <p class="text-xs text-gray-400 mt-0.5">Secuencia constructiva con paralelismo optimizado entre especialidades eléctricas y corrientes débiles.</p>
+        </div>
+        <div class="text-xs text-cyanNeon font-medium bg-cyanNeon/10 px-3 py-1.5 rounded-lg border border-cyanNeon/25">
+          Desliza horizontalmente para recorrer las 9 semanas →
+        </div>
+      </div>
+
+      <!-- Contenedor con scroll horizontal -->
+      <div class="overflow-x-auto gantt-scroll relative">
+        <table class="w-full border-collapse text-left min-w-[1480px]" id="gantt-table">
+          <thead>
+            <!-- Fila Superior: Agrupación Semanal S1 - S9 -->
+            <tr class="bg-[#090a0e] border-b border-white/10 text-[11px] font-bold uppercase tracking-wider text-gray-300">
+              <th rowspan="2" class="sticky-col-id w-[48px] px-2 py-3 text-center border-r border-white/10 text-cyanNeon">ID</th>
+              <th rowspan="2" class="sticky-col-task w-[290px] px-3 py-3 border-r border-white/10">Etapa / Partida Constructiva</th>
+              <th rowspan="2" class="sticky-col-meta w-[210px] px-3 py-3 border-r border-white/10">Inicio–Fin | Pred. | Cuadrilla</th>
+              <!-- Semanas S1 a S9 (5 días cada una) -->
+              <th colspan="5" class="py-2 text-center week-divider bg-cyanNeon/5 text-cyanNeon">Semana 1 (D1–D5)</th>
+              <th colspan="5" class="py-2 text-center week-divider">Semana 2 (D6–D10)</th>
+              <th colspan="5" class="py-2 text-center week-divider bg-cyanNeon/5 text-cyanNeon">Semana 3 (D11–D15)</th>
+              <th colspan="5" class="py-2 text-center week-divider">Semana 4 (D16–D20)</th>
+              <th colspan="5" class="py-2 text-center week-divider bg-cyanNeon/5 text-cyanNeon">Semana 5 (D21–D25)</th>
+              <th colspan="5" class="py-2 text-center week-divider">Semana 6 (D26–D30)</th>
+              <th colspan="5" class="py-2 text-center week-divider bg-cyanNeon/5 text-cyanNeon">Semana 7 (D31–D35)</th>
+              <th colspan="5" class="py-2 text-center week-divider">Semana 8 (D36–D40)</th>
+              <th colspan="5" class="py-2 text-center week-divider bg-magentaNeon/10 text-magentaNeon">Semana 9 (D41–D45)</th>
+            </tr>
+            <!-- Fila Inferior: Días 1 al 45 + Marcadores de Hitos -->
+            <tr id="gantt-days-header" class="bg-[#0c0e14] border-b border-white/15 text-[10px] font-semibold text-gray-400">
+              <!-- Se genera dinámicamente vía JS -->
+            </tr>
+          </thead>
+          <tbody id="gantt-body" class="divide-y divide-white/5 text-xs">
+            <!-- Se genera dinámicamente vía JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PANEL DE DETALLE DE PARTIDA SELECCIONADA + HISTOGRAMA DE CARGA HH -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Panel Detalle de Partida (5 columnas) -->
+      <div class="lg:col-span-5 cyber-card p-5 sm:p-6 flex flex-col justify-between" id="detail-panel">
+        <div>
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+            <span class="text-xs font-bold uppercase tracking-wider text-cyanNeon flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Ficha Técnica de Etapa Seleccionada
+            </span>
+            <span id="detail-badge" class="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-magentaNeon/20 text-magentaNeon border border-magentaNeon/40">
+              Ruta Crítica
+            </span>
+          </div>
+
+          <div class="mt-4 space-y-4">
+            <div>
+              <span id="detail-id" class="text-xs font-bold text-gray-400">ETAPA #01</span>
+              <h4 id="detail-title" class="text-lg sm:text-xl font-bold text-white mt-0.5">
+                Instalación de faena, revisión de planos y replanteo
+              </h4>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="p-3 rounded-xl bg-surfaceLight border border-white/5">
+                <p class="text-[11px] text-gray-400">Duración</p>
+                <p id="detail-duration" class="text-sm font-bold text-white mt-0.5">3 Días Hábiles</p>
+              </div>
+              <div class="p-3 rounded-xl bg-surfaceLight border border-white/5">
+                <p class="text-[11px] text-gray-400">Ventana</p>
+                <p id="detail-window" class="text-sm font-bold text-cyanNeon mt-0.5">Día 1 → Día 3</p>
+              </div>
+              <div class="p-3 rounded-xl bg-surfaceLight border border-white/5">
+                <p class="text-[11px] text-gray-400">Esfuerzo Est.</p>
+                <p id="detail-hh" class="text-sm font-bold text-emeraldNeon mt-0.5">192 HH</p>
+              </div>
+            </div>
+
+            <div class="space-y-2 text-xs">
+              <div class="p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                <span class="font-bold text-gray-300 block mb-1">Volumen Clave (según Presupuesto Oficial):</span>
+                <p id="detail-volume" class="text-gray-400 leading-relaxed">
+                  Instalación de bodega de materiales, revisión de planos de arquitectura y especialidades, trazado de ejes en obra y cubicación final de pasadas en losa/tabiques.
+                </p>
+              </div>
+
+              <div class="p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                <span class="font-bold text-gray-300 block mb-1">Predecesora Lógica (Paso Previo Obligatorio):</span>
+                <p id="detail-predecessor" class="text-cyanNeon font-medium">
+                  Inicio de obra (Día 1 — Acta de entrega de terreno).
+                </p>
+              </div>
+
+              <div class="p-3 rounded-xl bg-white/[0.02] border border-white/10">
+                <span class="font-bold text-gray-300 block mb-1">Cuadrilla Asignada y Criterio Constructivo:</span>
+                <p id="detail-crew" class="text-gray-300">
+                  Todo el equipo (3 Maestros Especialistas + 5 Jornales).
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-gray-400">
+          <span>Haz clic en cualquier actividad del Gantt para actualizar</span>
+          <span class="text-cyanNeon font-semibold">Jornada: 08:00 – 17:00 hrs</span>
+        </div>
+      </div>
+
+      <!-- Histograma de Carga de Horas-Hombre por Semana (7 columnas) -->
+      <div class="lg:col-span-7 cyber-card p-5 sm:p-6 flex flex-col justify-between">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/10">
+          <div>
+            <h4 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <span class="w-2 h-5 rounded-full bg-emeraldNeon"></span>
+              Histograma de Balanceo de Carga (Horas-Hombre por Semana)
+            </h4>
+            <p class="text-xs text-gray-400 mt-0.5">
+              Capacidad máxima instalada: <strong class="text-white">320 HH/semana</strong> (8 trabajadores × 8 hrs × 5 días) • Total acumulado: <strong class="text-emeraldNeon">2.880 HH</strong>
+            </p>
+          </div>
+          <span class="px-3 py-1 rounded-lg text-xs font-bold bg-emeraldNeon/10 text-emeraldNeon border border-emeraldNeon/30 self-start">
+            Ocupación Media: 95,6%
+          </span>
+        </div>
+
+        <div class="relative w-full h-[290px] mt-4">
+          <canvas id="hhChart"></canvas>
+        </div>
+
+        <div class="mt-3 pt-3 border-t border-white/10 grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="p-2 rounded-lg bg-surfaceLight">
+            <span class="text-gray-400 block text-[11px]">Frente A (1M + 2J)</span>
+            <span class="font-bold text-cyanNeon">24 HH/día • 1.080 HH</span>
+          </div>
+          <div class="p-2 rounded-lg bg-surfaceLight">
+            <span class="text-gray-400 block text-[11px]">Frente B (1M + 2J)</span>
+            <span class="font-bold text-violetNeon">24 HH/día • 1.080 HH</span>
+          </div>
+          <div class="p-2 rounded-lg bg-surfaceLight">
+            <span class="text-gray-400 block text-[11px]">Frente C (1M + 1J)</span>
+            <span class="font-bold text-amberNeon">16 HH/día • 720 HH</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- SECCIÓN DE 4 HITOS CRÍTICOS DE CONTROL -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+          <span class="w-2 h-5 rounded-full bg-magentaNeon"></span>
+          Hitos Críticos de Control y Aseguramiento de Calidad en Obra
+        </h3>
+        <span class="text-xs text-gray-400 hidden sm:inline">Puntos de verificación obligatoria antes de avanzar de fase</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- Hito 1 -->
+        <div class="cyber-card p-5 border-l-4 border-l-cyanNeon">
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-2.5 py-1 rounded-md text-xs font-black bg-cyanNeon/15 text-cyanNeon">HITO 01 • DÍA 5</span>
+            <span class="text-xs font-semibold text-gray-400">Fin Semana 1</span>
+          </div>
+          <h4 class="text-sm font-bold text-white mb-1.5">Trazados Coordinados y Aprobados</h4>
+          <p class="text-xs text-gray-400 leading-relaxed">
+            Replanteo terminado y cruce de trayectorias eléctricas vs. corrientes débiles validado en terreno. Condición obligatoria antes de anclar soportes de bandejas para evitar colisiones con clima/estructura.
+          </p>
+        </div>
+
+        <!-- Hito 2 -->
+        <div class="cyber-card p-5 border-l-4 border-l-amberNeon">
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-2.5 py-1 rounded-md text-xs font-black bg-amberNeon/15 text-amberNeon">HITO 02 • DÍA 15</span>
+            <span class="text-xs font-semibold text-gray-400">Fin Semana 3</span>
+          </div>
+          <h4 class="text-sm font-bold text-white mb-1.5">Eje Vertebral y Tableros Montados</h4>
+          <p class="text-xs text-gray-400 leading-relaxed">
+            400 m de bandejas BPC/metálicas al 100%, malla a tierra medida y los 3 tableros (TDA General, Subterráneo y Gimnasio) montados en sala/nichos, habilitando el alambrado masivo EVA.
+          </p>
+        </div>
+
+        <!-- Hito 3 -->
+        <div class="cyber-card p-5 border-l-4 border-l-violetNeon">
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-2.5 py-1 rounded-md text-xs font-black bg-violetNeon/15 text-violetNeon">HITO 03 • DÍA 30</span>
+            <span class="text-xs font-semibold text-gray-400">Fin Semana 6</span>
+          </div>
+          <h4 class="text-sm font-bold text-white mb-1.5">Montaje de Equipos y Artefactos 100%</h4>
+          <p class="text-xs text-gray-400 leading-relaxed">
+            204 luminarias LED instaladas, enchufes/interruptores Matix, 22 sensores de incendio, 9 cámaras CCTV y postación exterior listos para iniciar peinado de tableros y pruebas con tensión.
+          </p>
+        </div>
+
+        <!-- Hito 4 -->
+        <div class="cyber-card cyber-card-magenta p-5 border-l-4 border-l-magentaNeon">
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-2.5 py-1 rounded-md text-xs font-black bg-magentaNeon/20 text-magentaNeon">HITO 04 • DÍA 45</span>
+            <span class="text-xs font-semibold text-gray-400">Fin Semana 9</span>
+          </div>
+          <h4 class="text-sm font-bold text-white mb-1.5">Certificación SEC (TE1) y Entrega</h4>
+          <p class="text-xs text-gray-400 leading-relaxed">
+            Protocolos de aislación/megado aprobados, planos As-Built, memoria de cálculo, inscripción TE1 ante SEC, capacitación al personal del colegio y entrega formal al mandante.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PIE DE PÁGINA -->
+    <footer class="text-center text-xs text-gray-500 py-3 border-t border-white/5">
+      Planificación Técnica de Obra • Proyecto eléctrico Parvulario • Jornada Lunes a Viernes (8 hrs/día) • 8 Trabajadores (3M + 5J)
+    </footer>
+
+  </div>
+
+  <!-- NOTIFICACIÓN FLOTANTE (TOAST) DE IMPRESIÓN / EXPORTACIÓN -->
+  <div id="print-toast" class="fixed bottom-5 right-5 z-50 hidden max-w-md p-4 rounded-2xl bg-[#0e1118]/95 border border-cyanNeon/60 shadow-2xl backdrop-blur-md no-print">
+    <div class="flex items-start gap-3">
+      <div class="p-2 rounded-xl bg-cyanNeon/15 text-cyanNeon shrink-0 mt-0.5">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+        </svg>
+      </div>
+      <div class="flex-1 text-xs space-y-2">
+        <div class="flex items-center justify-between">
+          <span id="toast-title" class="font-bold text-white text-sm">Preparando vista apaisada...</span>
+          <button type="button" onclick="cerrarToastImpresion()" class="text-gray-400 hover:text-white ml-2 font-bold">✕</button>
+        </div>
+        <p id="toast-msg" class="text-gray-300 leading-relaxed">
+          Se ha configurado el formato horizontal (Landscape) para incluir las 9 semanas completas sin cortes.
+        </p>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button type="button" onclick="abrirVentanaImpresionLimpia()" class="px-3 py-1.5 rounded-lg bg-cyanNeon text-black font-bold hover:opacity-90 transition">
+            Abrir Vista de Impresión Externa
+          </button>
+          <button type="button" onclick="descargarHTMLImprimible()" class="px-3 py-1.5 rounded-lg bg-white/10 text-gray-200 font-semibold hover:bg-white/20 border border-white/15 transition">
+            Descargar Archivo (.html)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOOLTIP FLOTANTE PARA BARRAS GANTT -->
+  <div id="gantt-tooltip" class="fixed z-50 hidden max-w-sm p-3.5 rounded-xl bg-[#0f1118]/95 border border-cyanNeon/50 shadow-2xl text-xs">
+    <div class="flex items-center justify-between gap-3 mb-1">
+      <span id="tt-id" class="font-black text-cyanNeon">ETAPA #01</span>
+      <span id="tt-crit" class="px-2 py-0.5 rounded text-[10px] font-bold bg-magentaNeon/20 text-magentaNeon">RUTA CRÍTICA</span>
+    </div>
+    <p id="tt-title" class="font-bold text-white text-sm mb-1.5"></p>
+    <div class="space-y-1 text-gray-300">
+      <p><span class="text-gray-400">Ventana:</span> <strong id="tt-window" class="text-white"></strong> (<span id="tt-dur"></span>)</p>
+      <p><span class="text-gray-400">Cuadrilla:</span> <span id="tt-crew"></span></p>
+      <p><span class="text-gray-400">Predecesora:</span> <span id="tt-pred" class="text-cyanNeon"></span></p>
+      <p class="text-[11px] text-gray-400 pt-1 border-t border-white/10" id="tt-vol"></p>
+    </div>
+  </div>
+
+  <!-- LÓGICA DE DATOS E INTERACTIVIDAD -->
+  <script>
+    // Base de datos estructurada de las 15 etapas constructivas
+    const ganttTasks = [
+      {
+        id: '01',
+        title: 'Instalación de faena, revisión de planos y replanteo',
+        volume: 'Instalación de bodega de obra, revisión integral de planos eléctricos/CC.DD., trazado de ejes y cubicación de pasadas.',
+        duration: 3,
+        start: 1,
+        end: 3,
+        predecessor: 'Inicio de obra (Día 1 — Acta entrega terreno)',
+        crew: 'Todo el equipo (3M + 5J)',
+        front: 'ALL_TEAM',
+        hh: 192,
+        critical: true,
+        notes: 'Define cotas de referencia para toda la obra y habilita el replanteo exterior de malla a tierra.'
+      },
+      {
+        id: '02',
+        title: 'Coordinación de trazados eléctricos y corrientes débiles',
+        volume: 'Definición de cruces de bandejas BPC/metálicas, cotas de cielo falso y distancias de separación electromagnética (EMI).',
+        duration: 2,
+        start: 3,
+        end: 4,
+        predecessor: 'Etapa 01 (Replanteo base en terreno iniciado)',
+        crew: '3 Maestros Esp. (paralelo fin E1)',
+        front: 'ALL_TEAM',
+        hh: 48,
+        critical: true,
+        notes: 'Se solapa en el Día 3 con el cierre del replanteo para no detener el inicio de soportación en Día 5.'
+      },
+      {
+        id: '12',
+        title: 'Malla de tierra y mediciones',
+        volume: 'Excavación y tendido malla 2x7 m en Cu desnudo N° 2 AWG, termofusiones, camarilla de registro y medición de resistividad.',
+        duration: 4,
+        start: 4,
+        end: 7,
+        predecessor: 'Etapa 01 (Replanteo exterior libre de interferencias)',
+        crew: 'Frente C (1M + 1J)',
+        front: 'C',
+        hh: 64,
+        critical: false,
+        notes: 'Ejecución temprana en paralelo mientras Frentes A y B montan soportes interiores.'
+      },
+      {
+        id: '03',
+        title: 'Instalación de bandejas metálicas y soportes',
+        volume: '200 m bandeja BPC 200x50 mm (Eléctrico) + 200 m bandeja 150x50 mm (Corrientes Débiles) con soportería sísmica.',
+        duration: 8,
+        start: 5,
+        end: 12,
+        predecessor: 'Etapa 02 (Trazados y niveles aprobados)',
+        crew: 'Frentes A + B (2M + 4J)',
+        front: 'ALL_TEAM',
+        hh: 384,
+        critical: true,
+        notes: 'Eje troncal del edificio. Al llegar al 50% de avance (Día 9) libera bajadas a salas.'
+      },
+      {
+        id: '04',
+        title: 'Canalizaciones eléctricas en salas y dependencias',
+        volume: '127 centros en tubería MT 20 mm (aulas, pasillos, baños, sala servidores, subterráneo) con cajas y accesorios.',
+        duration: 12,
+        start: 9,
+        end: 20,
+        predecessor: 'Etapa 03 (50% de bandejas troncales instaladas)',
+        crew: 'Frente A (1M + 2J)',
+        front: 'A',
+        hh: 288,
+        critical: true,
+        notes: 'Partida de mayor volumen en distribución interior; avanza por sectores detrás de la bandeja troncal.'
+      },
+      {
+        id: '05',
+        title: 'Canalizaciones de corrientes débiles',
+        volume: '47 ductos MT 20 mm independientes (16 puntos datos/AP, 22 sensores/palancas incendio, 9 cámaras CCTV).',
+        duration: 9,
+        start: 10,
+        end: 18,
+        predecessor: 'Etapa 03 (Bandeja 150x50 mm montada por tramo)',
+        crew: 'Frente B (1M + 2J)',
+        front: 'B',
+        hh: 216,
+        critical: false,
+        notes: 'Avanza en paralelo a canalizaciones eléctricas respetando distanciamiento normativo.'
+      },
+      {
+        id: '07',
+        title: 'Montaje de tableros eléctricos',
+        volume: 'Anclaje y nivelación de TDA General (2000x600x400 mm), Tablero Subterráneo y Tablero Gimnasio.',
+        duration: 5,
+        start: 11,
+        end: 15,
+        predecessor: 'Etapa 02 y avance Etapa 03 (Muros/nichos habilitados)',
+        crew: 'Frente C (1M + 1J)',
+        front: 'C',
+        hh: 80,
+        critical: true,
+        notes: 'Hito crítico de Semana 3: deja los gabinetes listos para recibir alimentadores desde el Día 16.'
+      },
+      {
+        id: '06',
+        title: 'Instalación de alimentadores y conductores',
+        volume: 'Tendido de 17 alimentadores principales + alambrado completo de circuitos con conductores libres de halógeno (EVA).',
+        duration: 8,
+        start: 16,
+        end: 23,
+        predecessor: 'Etapa 04 (Tramos canalizados) y Etapa 07 (Tableros montados)',
+        crew: 'Frente A + apoyo Frente C',
+        front: 'A',
+        hh: 256,
+        critical: true,
+        notes: 'Enlace físico entre los 3 tableros y los 127 centros interiores de alumbrado y enchufes.'
+      },
+      {
+        id: '11',
+        title: 'Iluminación exterior y gimnasio',
+        volume: '5 pilares metálicos 5 m, 15 luminarias exteriores, 70 m canalización PVC + 19 centros y 18 proyectores UFO Gimnasio.',
+        duration: 8,
+        start: 16,
+        end: 23,
+        predecessor: 'Etapa 07 (Tablero Gimnasio montado) y Etapa 12 (Tierra lista)',
+        crew: 'Frente C (1M + 1J)',
+        front: 'C',
+        hh: 128,
+        critical: false,
+        notes: 'Trabajo en altura (Gimnasio) y obra civil menor exterior ejecutado en paralelo al alambrado interior.'
+      },
+      {
+        id: '08',
+        title: 'Instalación de luminarias, enchufes e interruptores',
+        volume: 'Montaje de 146 paneles LED, 18 equipos herméticos, 40 luces emergencia/señalética y placas/módulos Bticino Matix.',
+        duration: 9,
+        start: 22,
+        end: 30,
+        predecessor: 'Etapa 06 (Circuitos alambrados y cielos terminados)',
+        crew: 'Frente A (1M + 2J)',
+        front: 'A',
+        hh: 216,
+        critical: true,
+        notes: 'Terminación fina interior; requiere coordinación con cierre de cielos falsos por sala.'
+      },
+      {
+        id: '09',
+        title: 'Instalación de sistemas de incendio',
+        volume: 'Cableado cordón libre halógeno, montaje de 22 sensores de humo fotoeléctricos, 6 palancas manuales, 2 sirenas y central.',
+        duration: 6,
+        start: 21,
+        end: 26,
+        predecessor: 'Etapa 05 (Ductos MT de incendio terminados)',
+        crew: 'Frente B (1M + 2J)',
+        front: 'B',
+        hh: 144,
+        critical: false,
+        notes: 'Prioridad dentro de corrientes débiles para liberar pruebas de lazos antes de energización general.'
+      },
+      {
+        id: '10',
+        title: 'Instalación de CCTV, redes y puntos de computación',
+        volume: 'Cableado UTP Cat6 certificado, 12 puntos PC, 2 Access Point WiFi, 9 cámaras IP/HD, grabador DVR 16ch y monitor TV 32".',
+        duration: 7,
+        start: 25,
+        end: 31,
+        predecessor: 'Etapa 05 (Ductos MT datos/CCTV listos) y solape fin E09',
+        crew: 'Frente B (1M + 2J)',
+        front: 'B',
+        hh: 168,
+        critical: false,
+        notes: 'Armado de rack de comunicaciones, patcheo y fijación de cámaras perimetrales/interiores.'
+      },
+      {
+        id: '13',
+        title: 'Conexionado, identificación y pruebas',
+        volume: 'Peinado de protecciones en los 3 tableros, rotulación de circuitos, pruebas de aislación (megado), continuidad y polaridad.',
+        duration: 6,
+        start: 31,
+        end: 36,
+        predecessor: 'Etapas 06, 07, 08, 11 y 12 (Montaje físico 100% terminado)',
+        crew: 'Frentes A + C (2M + 3J)',
+        front: 'ALL_TEAM',
+        hh: 240,
+        critical: true,
+        notes: 'Protocolos pre-energización y energización controlada por alimentador y tablero.'
+      },
+      {
+        id: '14',
+        title: 'Programación y puesta en marcha',
+        volume: 'Configuración de lazos de alarma de incendio, grabación DVR/cámaras, cobertura WiFi y capacitación a personal del colegio.',
+        duration: 5,
+        start: 35,
+        end: 39,
+        predecessor: 'Etapas 09, 10 y 13 (Energización segura disponible)',
+        crew: 'Frente B + 1M Eléctrico',
+        front: 'B',
+        hh: 160,
+        critical: true,
+        notes: 'Validación operacional de todos los sistemas activos y marcha blanca asistida.'
+      },
+      {
+        id: '15',
+        title: 'Certificaciones, tramitación SEC y entrega',
+        volume: 'Elaboración de planos As-Built, memoria explicativa, declaración trámite TE1 ante SEC, retiro de faena y recepción final.',
+        duration: 6,
+        start: 40,
+        end: 45,
+        predecessor: 'Etapas 13 y 14 (Protocolos de prueba aprobados)',
+        crew: 'Ing./Maestros + retiro faena',
+        front: 'ALL_TEAM',
+        hh: 296,
+        critical: true,
+        notes: 'Cierre administrativo, técnico y legal del proyecto con entrega de carpeta certificada.'
+      }
+    ];
+
+    // Hitos en días específicos para marcar en la cabecera del Gantt
+    const milestonesByDay = {
+      5: 'Hito 1: Trazados Aprobados',
+      15: 'Hito 2: Bandejas + 3 Tableros',
+      30: 'Hito 3: Montaje Equipos 100%',
+      45: 'Hito 4: Certificación SEC TE1'
+    };
+
+    // Paleta por frente
+    const frontStyles = {
+      A: {
+        bar: 'bg-gradient-to-r from-cyan-400 to-cyanNeon text-black',
+        badge: 'text-cyanNeon bg-cyanNeon/10 border-cyanNeon/30',
+        label: 'Frente A'
+      },
+      B: {
+        bar: 'bg-gradient-to-r from-purple-400 to-violetNeon text-black',
+        badge: 'text-violetNeon bg-violetNeon/10 border-violetNeon/30',
+        label: 'Frente B'
+      },
+      C: {
+        bar: 'bg-gradient-to-r from-amber-400 to-amberNeon text-black',
+        badge: 'text-amberNeon bg-amberNeon/10 border-amberNeon/30',
+        label: 'Frente C'
+      },
+      ALL_TEAM: {
+        bar: 'bg-gradient-to-r from-emerald-400 to-emeraldNeon text-black',
+        badge: 'text-emeraldNeon bg-emeraldNeon/10 border-emeraldNeon/30',
+        label: 'Multicuadrilla'
+      }
+    };
+
+    let activeFront = 'ALL';
+    let onlyCritical = false;
+    let selectedTaskId = '01';
+    let hhChartInstance = null;
+
+    // Mostrar notificación visual de impresión
+    function mostrarToastImpresion(titulo, mensaje) {
+      const toast = document.getElementById('print-toast');
+      document.getElementById('toast-title').textContent = titulo;
+      document.getElementById('toast-msg').textContent = mensaje;
+      toast.classList.remove('hidden');
+    }
+
+    function cerrarToastImpresion() {
+      document.getElementById('print-toast').classList.add('hidden');
+    }
+
+    // Genera un documento HTML limpio autocontenido listo para impresión apaisada
+    function generarDocumentoImprimibleHTML() {
+      const chartCanvas = document.getElementById('hhChart');
+      let chartImgHTML = '';
+      if (chartCanvas) {
+        try {
+          const dataUrl = chartCanvas.toDataURL('image/png');
+          chartImgHTML = `<img src="${dataUrl}" alt="Histograma de Horas-Hombre" style="width:100%; max-height:210px; object-fit:contain;" />`;
+        } catch (err) {
+          chartImgHTML = '<p style="font-size:11px; color:#64748b;">Histograma semanal: 320 HH/sem (Total 2.880 HH en 9 semanas).</p>';
+        }
+      }
+
+      const selectedTask = ganttTasks.find(t => t.id === selectedTaskId) || ganttTasks[0];
+      const filteredTasks = ganttTasks.filter(task => {
+        const matchFront = activeFront === 'ALL' || task.front === activeFront;
+        const matchCrit = !onlyCritical || task.critical;
+        return matchFront && matchCrit;
+      });
+
+      const colorMap = {
+        A: '#06b6d4',
+        B: '#8b5cf6',
+        C: '#f59e0b',
+        ALL_TEAM: '#10b981'
+      };
+
+      const labelMap = {
+        A: 'Frente A',
+        B: 'Frente B',
+        C: 'Frente C',
+        ALL_TEAM: 'Multicuadrilla'
+      };
+
+      let dayHeaders = '';
+      for (let d = 1; d <= 45; d++) {
+        const isWeekStart = (d - 1) % 5 === 0;
+        const isMilestone = Boolean(milestonesByDay[d]);
+        dayHeaders += `<th style="width:1.45%; padding:2px 0; text-align:center; font-size:7px; border-left:${isWeekStart ? '1.5px solid #0284c7' : '1px solid #e2e8f0'}; background:${isMilestone ? '#fce7f3' : '#f8fafc'}; color:${isMilestone ? '#be185d' : '#334155'};">${d}</th>`;
+      }
+
+      let rowsHTML = '';
+      filteredTasks.forEach(t => {
+        let dayCells = '';
+        for (let d = 1; d <= 45; d++) {
+          const isWeekStart = (d - 1) % 5 === 0;
+          const isMilestone = Boolean(milestonesByDay[d]);
+          const inRange = d >= t.start && d <= t.end;
+          const isStart = d === t.start;
+          const isEnd = d === t.end;
+          dayCells += `<td style="padding:2px 0; border-left:${isWeekStart ? '1.5px solid #cbd5e1' : '1px solid #f1f5f9'}; background:${isMilestone ? '#fdf2f8' : 'transparent'};">
+            ${inRange ? `<div style="height:13px; background:${colorMap[t.front]}; border-top:${t.critical ? '1.5px solid #be185d' : 'none'}; border-bottom:${t.critical ? '1.5px solid #be185d' : 'none'}; border-left:${isStart && t.critical ? '1.5px solid #be185d' : 'none'}; border-right:${isEnd && t.critical ? '1.5px solid #be185d' : 'none'}; border-radius:${isStart ? '3px 0 0 3px' : isEnd ? '0 3px 3px 0' : '0'}; color:#000; font-size:6.5px; font-weight:700; text-align:center; line-height:13px; overflow:hidden;">${isStart ? t.duration + 'd' : ''}</div>` : ''}
+          </td>`;
+        }
+
+        rowsHTML += `
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:3px 4px; text-align:center; font-weight:800; color:${t.critical ? '#be185d' : '#1e293b'}; border-right:1px solid #cbd5e1;">${t.id}${t.critical ? '<br><span style="font-size:6px;">CRÍT</span>' : ''}</td>
+            <td style="padding:3px 5px; border-right:1px solid #cbd5e1;">
+              <div style="font-weight:700; color:#0f172a; font-size:7.5px;">${t.title}</div>
+              <div style="color:#475569; font-size:6.5px; line-height:1.2;">${t.volume}</div>
+            </td>
+            <td style="padding:3px 5px; border-right:1px solid #cbd5e1; font-size:7px;">
+              <div><strong>D${t.start}→D${t.end}</strong> (${t.duration}d) • <span style="font-weight:700;">${labelMap[t.front]}</span></div>
+              <div style="color:#0369a1; font-size:6.5px;">Pred: ${t.predecessor.split('(')[0].trim()}</div>
+            </td>
+            ${dayCells}
+          </tr>
+        `;
+      });
+
+      return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>CARTA GANTT — INSTALACIÓN ELÉCTRICA Y CORRIENTES DÉBILES | Proyecto eléctrico Parvulario</title>
+  <style>
+    @page { size: A3 landscape; margin: 8mm; }
+    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
+    body { margin: 0; padding: 0; color: #0f172a; background: #fff; font-size: 8.5pt; }
+    .header { border: 1.5px solid #0284c7; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; background: #f8fafc; }
+    .header h1 { margin: 0 0 4px 0; font-size: 14pt; color: #0f172a; }
+    .header p { margin: 0; font-size: 8.5pt; color: #334155; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+    .kpi { border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; background: #ffffff; }
+    .kpi small { display: block; font-size: 7pt; text-transform: uppercase; color: #64748b; font-weight: 700; }
+    .kpi strong { display: block; font-size: 11pt; color: #0f172a; margin: 2px 0; }
+    .kpi span { font-size: 7.5pt; color: #0369a1; }
+    table { width: 100%; border-collapse: collapse; border: 1px solid #94a3b8; margin-bottom: 10px; table-layout: fixed; }
+    th { background: #f1f5f9; border-bottom: 1px solid #94a3b8; font-size: 7pt; padding: 4px 2px; color: #0f172a; }
+    .bottom-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 10px; margin-bottom: 10px; break-inside: avoid; }
+    .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; }
+    .box h3 { margin: 0 0 6px 0; font-size: 9pt; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    .milestones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; break-inside: avoid; }
+    .ms { border: 1px solid #cbd5e1; border-left: 3px solid #be185d; border-radius: 6px; padding: 6px 8px; font-size: 7pt; }
+    .ms strong { display: block; color: #be185d; margin-bottom: 2px; font-size: 7.5pt; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>CARTA GANTT — INSTALACIÓN ELÉCTRICA Y CORRIENTES DÉBILES</h1>
+    <p><strong>Obra:</strong> Proyecto eléctrico Parvulario &nbsp;|&nbsp; <strong>Mandante:</strong> Colegio Alemán Osorno &nbsp;|&nbsp; <strong>Ejecución:</strong> Alquimia Ltda.</p>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><small>Duración Total de Obra</small><strong>45 Días Hábiles</strong><span>9 Semanas • Lun–Vie 8 hrs/día</span></div>
+    <div class="kpi"><small>Dotación y Esfuerzo</small><strong>8 Personas (3M + 5J)</strong><span>64 HH/día • 2.880 HH Totales</span></div>
+    <div class="kpi"><small>Alcance Físico de Obra</small><strong>15 Etapas</strong><span>400 m Bandejas • 204 Lum. • 47 Pts CC.DD.</span></div>
+    <div class="kpi"><small>Hitos Críticos SEC (TE1)</small><strong>4 Hitos de Control</strong><span>Días 5 • 15 • 30 • 45 (Entrega Final)</span></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th rowspan="2" style="width:3.2%; border-right:1px solid #94a3b8;">ID</th>
+        <th rowspan="2" style="width:19%; border-right:1px solid #94a3b8; text-align:left; padding-left:5px;">Etapa / Partida Constructiva</th>
+        <th rowspan="2" style="width:12.5%; border-right:1px solid #94a3b8; text-align:left; padding-left:5px;">Ventana | Frente | Pred.</th>
+        <th colspan="5" style="border-left:1.5px solid #0284c7;">Sem 1 (D1–5)</th>
+        <th colspan="5" style="border-left:1.5px solid #0284c7;">Sem 2 (D6–10)</th>
+        <th colspan="5" style="border-left:1.5px solid #0284c7;">Sem 3 (D11–15)</th>
+        <th colspan="5" style="border-left:1.5px solid #0284c7;">Sem 4 (D16–20)</th>
+        <th colspan="5" style="border-left:1.5px solid #0284c7;">Sem 5 (D21–25)</th>
+        <th colspan="5" style="border-left:1.5px solid #0284c7;">Sem 6 (D26–30)</th>
+        <th colspan="5" style="border-left:1.5px solid #0284c7;">Sem 7 (D31–35)</th>
+        <th colspan="5" style="border-left:1.5px solid #0284c7;">Sem 8 (D36–40)</th>
+        <th colspan="5" style="border-left:1.5px solid #be185d; color:#be185d;">Sem 9 (D41–45)</th>
+      </tr>
+      <tr>${dayHeaders}</tr>
+    </thead>
+    <tbody>${rowsHTML}</tbody>
+  </table>
+
+  <div class="bottom-grid">
+    <div class="box">
+      <h3>Ficha Técnica Destacada — Etapa #${selectedTask.id}: ${selectedTask.title}</h3>
+      <p style="margin:3px 0; font-size:7.5pt;"><strong>Ventana:</strong> Día ${selectedTask.start} al Día ${selectedTask.end} (${selectedTask.duration} días hábiles) &nbsp;|&nbsp; <strong>Esfuerzo:</strong> ${selectedTask.hh} HH</p>
+      <p style="margin:3px 0; font-size:7.5pt;"><strong>Predecesora:</strong> ${selectedTask.predecessor}</p>
+      <p style="margin:3px 0; font-size:7.5pt;"><strong>Volumen Clave:</strong> ${selectedTask.volume}</p>
+      <p style="margin:3px 0; font-size:7.5pt;"><strong>Cuadrilla:</strong> ${selectedTask.crew}</p>
+    </div>
+    <div class="box">
+      <h3>Histograma de Balanceo de Carga Semanal (Capacidad 320 HH/sem • Total 2.880 HH)</h3>
+      ${chartImgHTML}
+    </div>
+  </div>
+
+  <div class="milestones">
+    <div class="ms"><strong>HITO 01 • DÍA 5 (Fin Sem 1)</strong>Trazados eléctricos y CC.DD. coordinados y aprobados en terreno antes de anclar soportes.</div>
+    <div class="ms"><strong>HITO 02 • DÍA 15 (Fin Sem 3)</strong>400 m bandejas BPC/metálicas, malla tierra medida y 3 tableros montados.</div>
+    <div class="ms"><strong>HITO 03 • DÍA 30 (Fin Sem 6)</strong>204 luminarias, enchufes, 22 sensores incendio, 9 cámaras CCTV y exterior montados.</div>
+    <div class="ms"><strong>HITO 04 • DÍA 45 (Fin Sem 9)</strong>Protocolos megado/aislación, planos As-Built, certificación TE1 SEC y entrega formal.</div>
+  </div>
+
+  <script>
+    window.onload = function() {
+      setTimeout(function() {
+        window.focus();
+        window.print();
+      }, 300);
+    };
+  <\/script>
+</body>
+</html>`;
+    }
+
+    // Abre una ventana externa limpia con el reporte apaisado y dispara la impresión
+    function abrirVentanaImpresionLimpia() {
+      try {
+        const htmlContent = generarDocumentoImprimibleHTML();
+        const printWin = window.open('', '_blank', 'width=1280,height=850');
+        if (printWin && printWin.document) {
+          printWin.document.open();
+          printWin.document.write(htmlContent);
+          printWin.document.close();
+          mostrarToastImpresion(
+            'Vista de impresión externa abierta',
+            'Si no se abrió el diálogo automáticamente, presiona Ctrl+P (o Cmd+P) en la nueva pestaña y elige "Guardar como PDF".'
+          );
+          return true;
+        }
+      } catch (e) {
+        console.warn('No se pudo abrir ventana emergente:', e);
+      }
+      return false;
+    }
+
+    // Descarga directa como archivo HTML imprimible (respaldo infalible si el iframe bloquea popups y print)
+    function descargarHTMLImprimible() {
+      const htmlContent = generarDocumentoImprimibleHTML();
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Carta_Gantt_Proyecto_Parvulario_Impresion.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      mostrarToastImpresion(
+        'Archivo descargado correctamente',
+        'Abre "Carta_Gantt_Proyecto_Parvulario_Impresion.html" en tu navegador para imprimir o guardar en PDF apaisado.'
+      );
+    }
+
+    // Función principal vinculada al botón Imprimir / Exportar PDF
+    function imprimirDashboard() {
+      const inIframe = (() => {
+        try {
+          return window.self !== window.top;
+        } catch (e) {
+          return true;
+        }
+      })();
+
+      mostrarToastImpresion(
+        'Preparando vista apaisada (Landscape)...',
+        'Ajustando las 9 semanas (D1–D45) para impresión completa. Usa los botones inferiores si tu navegador restringe diálogos desde vista previa.'
+      );
+
+      // Si estamos dentro de un iframe/sandbox, priorizamos ventana externa limpia; si falla por bloqueador de popups, ejecutamos window.print()
+      if (inIframe) {
+        const opened = abrirVentanaImpresionLimpia();
+        if (!opened) {
+          setTimeout(() => {
+            try {
+              window.focus();
+              window.print();
+            } catch (err) {
+              console.error('Error al invocar window.print():', err);
+            }
+          }, 250);
+        }
+      } else {
+        // Navegador directo: aplica @media print optimizado en A3/A4 Landscape
+        setTimeout(() => {
+          try {
+            window.focus();
+            window.print();
+          } catch (err) {
+            abrirVentanaImpresionLimpia();
+          }
+        }, 200);
+      }
+    }
+
+    // Inicializar cabecera de 45 días
+    function buildDaysHeader() {
+      const headerRow = document.getElementById('gantt-days-header');
+      headerRow.innerHTML = '';
+      for (let d = 1; d <= 45; d++) {
+        const th = document.createElement('th');
+        const isWeekStart = (d - 1) % 5 === 0;
+        const milestoneText = milestonesByDay[d];
+
+        th.className = `w-[22px] min-w-[22px] py-2 text-center select-none ${isWeekStart ? 'week-divider' : 'border-l border-white/[0.04]'} ${milestoneText ? 'bg-magentaNeon/20 text-magentaNeon font-black' : ''}`;
+        th.textContent = d;
+        if (milestoneText) {
+          th.title = milestoneText;
+        }
+        headerRow.appendChild(th);
+      }
+    }
+
+    // Renderizar filas de la Carta Gantt
+    function renderGantt() {
+      const tbody = document.getElementById('gantt-body');
+      tbody.innerHTML = '';
+
+      const filtered = ganttTasks.filter(task => {
+        const matchFront = activeFront === 'ALL' || task.front === activeFront;
+        const matchCrit = !onlyCritical || task.critical;
+        return matchFront && matchCrit;
+      });
+
+      // Actualizar texto resumen
+      document.getElementById('filter-summary').innerHTML = `
+        Mostrando <strong class="text-white">${filtered.length} de ${ganttTasks.length} partidas</strong> constructivas • Haz clic en cualquier barra o fila para inspeccionar su secuencia lógica y cubicación.
+      `;
+
+      filtered.forEach(task => {
+        const tr = document.createElement('tr');
+        const isSelected = task.id === selectedTaskId;
+        tr.className = `task-row transition-colors cursor-pointer ${isSelected ? 'bg-cyanNeon/[0.07]' : 'hover:bg-white/[0.03]'}`;
+        tr.onclick = () => selectTask(task.id);
+
+        const style = frontStyles[task.front];
+
+        // Columna 1: ID
+        const tdId = document.createElement('td');
+        tdId.className = `sticky-col-id px-2 py-2.5 text-center font-black border-r border-white/10 ${task.critical ? 'text-magentaNeon' : 'text-gray-300'}`;
+        tdId.innerHTML = `${task.id}${task.critical ? '<span class="block text-[9px] leading-none text-magentaNeon">CRÍT</span>' : ''}`;
+        tr.appendChild(tdId);
+
+        // Columna 2: Nombre Etapa + Volumen resumido
+        const tdTask = document.createElement('td');
+        tdTask.className = 'sticky-col-task px-3 py-2.5 border-r border-white/10';
+        tdTask.innerHTML = `
+          <div class="font-bold text-gray-100 leading-snug flex items-center justify-between gap-1.5">
+            <span>${task.title}</span>
+          </div>
+          <div class="text-[11px] text-gray-400 truncate max-w-[265px] mt-0.5" title="${task.volume}">
+            ${task.volume}
+          </div>
+        `;
+        tr.appendChild(tdTask);
+
+        // Columna 3: Metadatos (Días, Predecesora, Cuadrilla)
+        const tdMeta = document.createElement('td');
+        tdMeta.className = 'sticky-col-meta px-3 py-2.5 border-r border-white/10';
+        tdMeta.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-bold text-white">D${task.start} → D${task.end} <span class="text-gray-400 font-normal">(${task.duration}d)</span></span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded border ${style.badge}">${style.label}</span>
+          </div>
+          <div class="text-[10px] text-gray-400 truncate max-w-[190px] mt-0.5" title="Predecesora: ${task.predecessor}">
+            Pred: <span class="text-cyanNeon">${task.predecessor.split('(')[0].trim()}</span>
+          </div>
+        `;
+        tr.appendChild(tdMeta);
+
+        // Columnas Días 1 al 45
+        for (let d = 1; d <= 45; d++) {
+          const tdDay = document.createElement('td');
+          const isWeekStart = (d - 1) % 5 === 0;
+          const isMilestoneDay = Boolean(milestonesByDay[d]);
+          tdDay.className = `p-0 relative h-[44px] ${isWeekStart ? 'week-divider' : 'border-l border-white/[0.03]'} ${isMilestoneDay ? 'bg-magentaNeon/[0.04]' : ''}`;
+
+          // Si es el día de inicio de la barra, renderizar la barra continua abarcando los días de duración
+          if (d === task.start) {
+            const bar = document.createElement('div');
+            const spanDays = task.end - task.start + 1;
+            // Cada celda tiene 22px de ancho; calculamos ancho exacto con pequeño margen
+            bar.style.width = `calc(${spanDays * 100}% - 4px)`;
+            bar.style.left = '2px';
+            bar.className = `gantt-bar absolute top-1/2 -translate-y-1/2 h-[24px] rounded-md px-2 flex items-center justify-between text-[10px] font-black shadow-md ${style.bar} ${task.critical ? 'critical-ring' : ''}`;
+            bar.innerHTML = `
+              <span class="truncate">${spanDays >= 4 ? `D${task.start}-D${task.end} (${task.duration}d)` : `${task.duration}d`}</span>
+              ${task.critical && spanDays >= 5 ? '<span class="ml-1 text-[9px] px-1 rounded bg-black/25 text-white">RC</span>' : ''}
+            `;
+
+            // Eventos de Tooltip
+            bar.addEventListener('mouseenter', (e) => showTooltip(e, task));
+            bar.addEventListener('mousemove', moveTooltip);
+            bar.addEventListener('mouseleave', hideTooltip);
+
+            tdDay.appendChild(bar);
+          }
+
+          tr.appendChild(tdDay);
+        }
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Seleccionar partida y actualizar panel de ficha técnica
+    function selectTask(id) {
+      selectedTaskId = id;
+      const task = ganttTasks.find(t => t.id === id);
+      if (!task) return;
+
+      document.getElementById('detail-id').textContent = `ETAPA #${task.id} • ${frontStyles[task.front].label.toUpperCase()}`;
+      document.getElementById('detail-title').textContent = task.title;
+      document.getElementById('detail-duration').textContent = `${task.duration} Días Hábiles`;
+      document.getElementById('detail-window').textContent = `Día ${task.start} → Día ${task.end}`;
+      document.getElementById('detail-hh').textContent = `${task.hh} HH`;
+      document.getElementById('detail-volume').textContent = task.volume;
+      document.getElementById('detail-predecessor').textContent = task.predecessor;
+      document.getElementById('detail-crew').textContent = `${task.crew} — ${task.notes}`;
+
+      const badge = document.getElementById('detail-badge');
+      if (task.critical) {
+        badge.textContent = 'Ruta Crítica (Holgura 0)';
+        badge.className = 'px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-magentaNeon/20 text-magentaNeon border border-magentaNeon/40';
+      } else {
+        badge.textContent = 'Actividad Paralela';
+        badge.className = 'px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-cyanNeon/15 text-cyanNeon border border-cyanNeon/30';
+      }
+
+      renderGantt();
+    }
+
+    // Manejo de Tooltip flotante
+    const tooltip = document.getElementById('gantt-tooltip');
+    function showTooltip(e, task) {
+      document.getElementById('tt-id').textContent = `ETAPA #${task.id}`;
+      const critEl = document.getElementById('tt-crit');
+      if (task.critical) {
+        critEl.textContent = 'RUTA CRÍTICA';
+        critEl.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-magentaNeon/20 text-magentaNeon';
+      } else {
+        critEl.textContent = 'PARALELA';
+        critEl.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-cyanNeon/20 text-cyanNeon';
+      }
+      document.getElementById('tt-title').textContent = task.title;
+      document.getElementById('tt-window').textContent = `Día ${task.start} al Día ${task.end}`;
+      document.getElementById('tt-dur').textContent = `${task.duration} días hábiles`;
+      document.getElementById('tt-crew').textContent = task.crew;
+      document.getElementById('tt-pred').textContent = task.predecessor;
+      document.getElementById('tt-vol').textContent = task.volume;
+
+      tooltip.classList.remove('hidden');
+      moveTooltip(e);
+    }
+
+    function moveTooltip(e) {
+      const padding = 16;
+      let left = e.clientX + padding;
+      let top = e.clientY + padding;
+
+      if (left + 350 > window.innerWidth) {
+        left = e.clientX - 360;
+      }
+      if (top + 200 > window.innerHeight) {
+        top = e.clientY - 210;
+      }
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    }
+
+    function hideTooltip() {
+      tooltip.classList.add('hidden');
+    }
+
+    // Filtros por Frente
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.classList.remove('active', 'border-cyanNeon', 'bg-cyanNeon/15', 'text-cyanNeon', 'font-bold');
+          b.classList.add('border-white/10', 'bg-surfaceLight', 'text-gray-300', 'font-medium');
+        });
+        btn.classList.add('active', 'border-cyanNeon', 'bg-cyanNeon/15', 'text-cyanNeon', 'font-bold');
+        btn.classList.remove('border-white/10', 'bg-surfaceLight', 'text-gray-300', 'font-medium');
+
+        activeFront = btn.getAttribute('data-front');
+        renderGantt();
+      });
+    });
+
+    // Toggle Ruta Crítica
+    function toggleCriticalPath() {
+      onlyCritical = !onlyCritical;
+      const btn = document.getElementById('toggle-critical');
+      const txt = document.getElementById('critical-btn-text');
+
+      if (onlyCritical) {
+        txt.textContent = 'Solo Ruta Crítica: ON';
+        btn.classList.add('bg-magentaNeon', 'text-black');
+        btn.classList.remove('bg-magentaNeon/10', 'text-magentaNeon');
+      } else {
+        txt.textContent = 'Solo Ruta Crítica: OFF';
+        btn.classList.remove('bg-magentaNeon', 'text-black');
+        btn.classList.add('bg-magentaNeon/10', 'text-magentaNeon');
+      }
+      renderGantt();
+    }
+
+    // Restablecer filtros
+    function resetFilters() {
+      activeFront = 'ALL';
+      onlyCritical = false;
+
+      document.querySelectorAll('.filter-btn').forEach((b, idx) => {
+        if (idx === 0) {
+          b.classList.add('active', 'border-cyanNeon', 'bg-cyanNeon/15', 'text-cyanNeon', 'font-bold');
+          b.classList.remove('border-white/10', 'bg-surfaceLight', 'text-gray-300', 'font-medium');
+        } else {
+          b.classList.remove('active', 'border-cyanNeon', 'bg-cyanNeon/15', 'text-cyanNeon', 'font-bold');
+          b.classList.add('border-white/10', 'bg-surfaceLight', 'text-gray-300', 'font-medium');
+        }
+      });
+
+      const critBtn = document.getElementById('toggle-critical');
+      document.getElementById('critical-btn-text').textContent = 'Solo Ruta Crítica: OFF';
+      critBtn.classList.remove('bg-magentaNeon', 'text-black');
+      critBtn.classList.add('bg-magentaNeon/10', 'text-magentaNeon');
+
+      selectTask('01');
+    }
+
+    // Inicializar Gráfico de Carga de Horas-Hombre (Chart.js)
+    function initHHChart() {
+      const ctx = document.getElementById('hhChart').getContext('2d');
+      hhChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6', 'Sem 7', 'Sem 8', 'Sem 9'],
+          datasets: [
+            {
+              label: 'Frente A (Fuerza/Alumbrado)',
+              data: [120, 120, 120, 120, 120, 120, 120, 120, 120],
+              backgroundColor: 'rgba(0, 240, 255, 0.8)',
+              borderRadius: 4
+            },
+            {
+              label: 'Frente B (Corrientes Débiles)',
+              data: [104, 120, 120, 120, 120, 120, 120, 120, 136],
+              backgroundColor: 'rgba(179, 136, 255, 0.8)',
+              borderRadius: 4
+            },
+            {
+              label: 'Frente C (Infraestructura/Tableros)',
+              data: [80, 80, 80, 80, 80, 80, 80, 80, 80],
+              backgroundColor: 'rgba(255, 171, 0, 0.8)',
+              borderRadius: 4
+            },
+            {
+              label: 'Capacidad Máxima (320 HH)',
+              data: [320, 320, 320, 320, 320, 320, 320, 320, 320],
+              type: 'line',
+              borderColor: '#ff007f',
+              borderWidth: 2,
+              borderDash: [6, 4],
+              pointRadius: 3,
+              pointBackgroundColor: '#ff007f',
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: {
+              labels: {
+                color: '#d1d5db',
+                font: { family: 'Roboto', size: 11 }
+              }
+            },
+            tooltip: {
+              backgroundColor: 'rgba(12, 13, 16, 0.95)',
+              titleColor: '#00f0ff',
+              bodyColor: '#f3f4f6',
+              borderColor: 'rgba(0, 240, 255, 0.35)',
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              stacked: true,
+              grid: { color: 'rgba(255,255,255,0.05)' },
+              ticks: { color: '#9ca3af', font: { family: 'Roboto', size: 11 } }
+            },
+            y: {
+              stacked: true,
+              max: 360,
+              grid: { color: 'rgba(255,255,255,0.06)' },
+              ticks: {
+                color: '#9ca3af',
+                font: { family: 'Roboto', size: 11 },
+                callback: (val) => `${val} HH`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // Arranque al cargar la ventana
+    window.addEventListener('DOMContentLoaded', () => {
+      buildDaysHeader();
+      renderGantt();
+      selectTask('01');
+      initHHChart();
+    });
+  </script>
+</body>
+</html>
